@@ -4,7 +4,7 @@
   'use strict';
   var PF = window.PF;
   var state = {
-    lang: 'en', order: 'recent', filterOpen: false,
+    lang: 'en', order: 'recent', filterOpen: false, labExpanded: false,
     filters: { domains: [], stages: [] },
     exp: {}, pil: {}, geo: 'br', method: { open: {}, problem: 'rules' },
     sub: {}, tab: 'story', openCase: null
@@ -38,7 +38,7 @@
   function detectLang() {
     var q = /[?&]lang=(pt|en)/.exec(location.search);
     if (q) return q[1];
-    var s = store('bq.lang');
+    var s = store('bq.language-choice');
     if (s === 'pt' || s === 'en') return s;
     return 'en'; /* English is the default; Portuguese is chosen with the language switch */
   }
@@ -49,7 +49,7 @@
     buildSkeleton();
     modalEl = $('#modal-root');
     bindEvents();
-    setLang(state.lang, true);
+    setLang(state.lang);
     scrollSpy();
     route(true);
   }
@@ -92,9 +92,8 @@
   }
 
   /* -------------------------------------------------------------- setLang */
-  function setLang(l, silent) {
+  function setLang(l) {
     state.lang = l;
-    store('bq.lang', l);
     document.documentElement.lang = l === 'pt' ? 'pt-BR' : 'en';
     var title = 'Bruno Queiroz — Business Analysis | Enterprise IT | Digital Transformation | AI & Automation';
     document.title = title;
@@ -114,7 +113,8 @@
   function renderHero() {
     var h = PF.ui.hero;
     $('#hero-root').innerHTML =
-      '<span class="eyebrow">' + h.eyebrow + '</span>' +
+      '<div class="hero-overview"><div class="hero-copy">' +
+      '<span class="eyebrow">' + esc(tr('Negócios e tecnologia', 'Business & technology')) + '</span>' +
       '<h1 id="h-title">Bruno Queiroz</h1>' +
       '<p class="hero-role">' + tr('Análise de Negócios de TI Sênior', 'Senior IT Business Analysis') + '</p>' +
       '<p class="hero-rolesub">' + tr('TI corporativa e industrial · IA e automação · Transformação digital', 'Industrial & Enterprise IT · AI & Automation · Digital Transformation') + '</p>' +
@@ -123,9 +123,27 @@
       '<p class="hero-intro">' + esc(tr('Traduzo desafios de negócio em soluções que funcionam: do mapeamento de processos e da priorização à arquitetura, implantação e adoção.', 'I turn business problems into working solutions: from process discovery and prioritization to architecture, rollout and adoption.')) + '</p>' +
       '<p class="hero-proof">' + tr('Mais de 6 anos liderando equipes de TI · Escopo LATAM e global', '6+ years leading IT teams · LATAM and global scope') + '</p>' +
       '<div class="hero-cta"><a class="btn btn-primary" href="#cases">' + tr('Ver os cases', 'Explore case studies') + ' →</a><a class="btn btn-ghost" href="#journey">' + esc(t(h.ctaJourney)) + '</a><button class="link-btn" data-action="about">' + esc(t(h.readMore)) + '</button></div>' +
+      '</div>' + heroProcess() + '</div>' +
       '<ul class="stats">' + PF.ui.stats.map(function (s) {
         return '<li class="stat"><div class="stat-v">' + s.v + '</div><div class="stat-l">' + esc(t(s.l)) + '</div><details><summary>' + esc(t(PF.ui.statsBasis)) + '</summary><p>' + esc(t(s.n)) + '</p></details></li>';
       }).join('') + '</ul>';
+  }
+
+  function heroProcess() {
+    var steps = [
+      { x: 64, label: tr('Descobrir', 'Discover') },
+      { x: 200, label: tr('Desenhar', 'Design') },
+      { x: 336, label: tr('Entregar', 'Deliver') }
+    ];
+    return '<div class="hero-process" aria-hidden="true"><div class="process-kicker"><span></span>' +
+      tr('Da análise à entrega', 'From analysis to delivery') +
+      '</div><svg viewBox="0 0 400 122" focusable="false"><path class="process-base" d="M64 46H336"/>' +
+      '<path class="process-trace" d="M64 46H336" pathLength="100"/>' +
+      '<circle class="process-node" cx="64" cy="46" r="14"/><path class="process-icon" d="M58 46h12m-6-6v12"/>' +
+      '<path class="process-node" d="M200 28l18 18-18 18-18-18z"/><path class="process-icon" d="M195 46h10"/>' +
+      '<rect class="process-node" x="320" y="32" width="32" height="28" rx="6"/><path class="process-icon" d="M329 46l4 4 9-9"/>' +
+      steps.map(function (n) { return '<text x="' + n.x + '" y="100">' + esc(n.label) + '</text>'; }).join('') +
+      '</svg></div>';
   }
 
   function renderBand() {
@@ -262,8 +280,23 @@
 
   /* ------------------------------------------------------------- lab section */
   function renderLabSection() {
-    $('#lab-root').innerHTML = head('lab', '05') + '<div id="lab-body"></div>';
-    window.Lab.mount($('#lab-body'), state.lang);
+    var u = PF.ui.sections.lab;
+    $('#lab-root').innerHTML = '<div class="lab-gateway">' +
+      '<div><span class="kicker">05</span><h2 id="t-lab">' + esc(t(u.t)) + '</h2><p>' + esc(tr(
+        'Explore simulações de decisões reais de negócio, da priorização de demandas ao cálculo de ROI. Os dados são fictícios.',
+        'Explore simulations of real business decisions, from demand prioritization to ROI. All data is fictional.')) + '</p></div>' +
+      '<button type="button" class="btn btn-dark" data-action="toggle-lab-page" aria-controls="lab-body"></button></div>' +
+      '<div id="lab-body" hidden></div>';
+    setLabExpanded(state.labExpanded);
+  }
+
+  function setLabExpanded(open) {
+    state.labExpanded = open;
+    var b = $('#lab-body'), control = $('[data-action="toggle-lab-page"]');
+    control.setAttribute('aria-expanded', String(open));
+    control.textContent = open ? tr('Fechar simulações', 'Close simulations') : tr('Explorar simulações', 'Explore simulations');
+    b.hidden = !open;
+    if (open && !b.__bound) window.Lab.mount(b, state.lang);
   }
 
   /* ----------------------------------------------------------------- method */
@@ -519,6 +552,12 @@
       var lang = e.target.closest('.lang-switch button');
       if (lang) {
         var selected = lang.dataset.lang, inDialog = modalEl.contains(lang);
+        store('bq.language-choice', selected);
+        var explicit = new URL(location.href);
+        if (/^(en|pt)$/.test(explicit.searchParams.get('lang') || '')) {
+          explicit.searchParams.set('lang', selected);
+          history.replaceState(history.state, '', explicit);
+        }
         setLang(selected);
         var replacement = $('.lang-switch button[data-lang="' + selected + '"]', inDialog ? modalEl : $('.site-header'));
         if (replacement) replacement.focus({ preventScroll: true });
@@ -594,7 +633,13 @@
       case 'method-problem': state.method.problem = id; renderMethod(); refocus(key, $('#method-root')); break;
       case 'goto-journey':
         state.exp[id] = true; renderJourney(); history.replaceState(null, '', '#journey'); scrollToId('tl-' + id); break;
-      case 'goto-lab': history.replaceState(null, '', '#lab'); scrollToId('lab'); window.Lab.show(id); break;
+      case 'toggle-lab-page': setLabExpanded(!state.labExpanded); break;
+      case 'goto-lab':
+        setLabExpanded(true); window.Lab.show(id);
+        history.replaceState(null, '', '#lab'); scrollToId('lab');
+        var selectedLab = $('#lab-body [role="tab"][aria-selected="true"]');
+        if (selectedLab) selectedLab.focus({ preventScroll: true });
+        break;
       case 'copy-email': copyEmail(); break;
     }
   }

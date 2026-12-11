@@ -663,15 +663,6 @@ h3, h4 { font-weight: 700; letter-spacing: -.01em; }
 .lnk-test { border: 0; background: none; color: var(--teal); font: 700 .88rem var(--font-body); text-decoration: underline; cursor: pointer; min-height: 44px; padding: 0 6px; }
 .lnk-test:hover { color: #086b5e; }
 
-/* ---- v3.1 "portrait -> process" background ---- */
-#magic-bg { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; transition: opacity .3s; }
-body.modal-open #magic-bg { opacity: 0; }
-#main, #footer-root { position: relative; z-index: 1; }
-.hero { background: rgba(10, 27, 51, .78); }
-.section.alt, .band { background: rgba(255, 255, 255, .78); }
-.section.dark { background: #0a1b33; }
-@media print { #magic-bg { display: none; } }
-
 /* ---- v2.1 : positioning strip, maturity pipeline, reconciliation, conceptual industrial schematic ---- */
 .hero-rolesub { margin: -6px 0 14px; color: #b5c3de; font-size: .98rem; letter-spacing: .02em; }
 .diff { grid-template-columns: 1fr; }
@@ -835,3 +826,36 @@ body.modal-open { position: fixed; top: var(--modal-scroll-top, 0px); left: 0; w
 @media (max-width: 899px) {
   .lab-grid.two, .lab-embed .lab-grid.two { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Hero decoration is separate from content and never follows the page. */
+.hero-process {
+  display: none;
+  min-width: 0;
+  padding: 24px 24px 14px;
+  margin: 0;
+  align-self: center;
+  border: 1px solid rgba(155, 195, 225, .24);
+  border-radius: 18px;
+  background: linear-gradient(150deg, rgba(36, 76, 112, .48), rgba(8, 23, 53, .45));
+}
+.hero-process svg { display: block; width: 100%; }
+.process-kicker { color: #c6d4e7; font-size: .74rem; font-weight: 700; letter-spacing: .13em; text-transform: uppercase; }
+.process-kicker span { display: inline-block; margin-right: 9px; width: 14px; height: 2px; vertical-align: middle; background: #71e3d0; }
+.hero-process text { fill: #e3edf9; text-anchor: middle; font: 600 15px var(--font-body); }
+.process-base, .process-trace, .process-icon { fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.process-base { stroke: #587695; }
+.process-trace { stroke: #71e3d0; stroke-dasharray: 100; animation: process-draw 1.15s ease-out both; }
+.process-node { fill: #102d49; stroke: #71e3d0; stroke-width: 2; }
+.process-icon { stroke: #b6f3e5; }
+@keyframes process-draw { from { stroke-dashoffset: 100; } to { stroke-dashoffset: 0; } }
+@media (min-width: 1000px) {
+  .hero-overview { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, .9fr); gap: clamp(24px, 5vw, 70px); }
+  .hero-process { display: block; }
+}
+@media (prefers-reduced-motion: reduce) { .process-trace { animation: none; } }
+.hero-copy .eyebrow { color: #8ae8d8; }
+
+.lab-gateway { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 32px; }
+.lab-gateway h2 { margin: 5px 0 8px; }
+.lab-gateway p { color: var(--muted); max-width: 62ch; margin: 0; }
+#lab-body:not([hidden]) { margin-block-start: 24px; }
