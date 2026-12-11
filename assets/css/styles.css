@@ -795,3 +795,43 @@ body.modal-open #magic-bg { opacity: 0; }
 .cv-copy { background: none; border: 0; padding: 6px 4px; font: inherit; font-size: .85rem; color: var(--muted, #4a5a73); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .cv-copy:hover, .cv-copy:focus-visible { color: #0a1b33; }
 .cv-copied { min-height: 1.2em; font-size: .85rem; color: #0a6a46; margin-top: -10px; }
+
+/* Portfolio navigation: compact entry, optional filters, stable modal background. */
+html { scrollbar-gutter: stable; }
+body.modal-open { position: fixed; top: var(--modal-scroll-top, 0px); left: 0; width: 100%; overflow: hidden; }
+.hero .container { padding-block: clamp(28px, 4vw, 50px) clamp(24px, 3vw, 42px); }
+.hero-role { color: #fff; font-weight: 700; margin-bottom: 10px; }
+.hero-rolesub { margin-block: 0 12px; }
+.hero-now { margin: 0 0 12px; }
+.hero-intro { margin-bottom: 12px; }
+.hero-proof { color: #f0d48c; font-weight: 650; margin-bottom: 12px; font-size: .91rem; }
+.hero-cta { margin: 14px 0 24px; align-items: center; }
+.case-tools { margin-bottom: 20px; }
+.case-tools-top { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.case-tools-top .fcount { margin-inline-end: auto; font-weight: 650; }
+.case-tools-top .btn { min-height: 44px; }
+.case-tools .filters { margin-top: 12px; margin-bottom: 0; }
+.case-tools .filters[hidden] { display: none; }
+.case-snapshot { margin: 0 0 12px; font-size: .875rem; line-height: 1.4; }
+.case-snapshot > div + div { margin-top: 8px; }
+.case-snapshot dt { font-weight: 750; color: var(--navy-900); }
+.case-snapshot dd { margin: 0; color: var(--muted); overflow-wrap: anywhere; }
+.case-card, .cv-text, .cv-srow > * { min-width: 0; }
+.modal-backdrop { background-color: rgba(6, 16, 38, .66); }
+.modal.cv { width: min(1160px, calc(100% - 40px)); height: calc(100dvh - 40px); border-radius: 16px; overflow: hidden; }
+.modal-body { min-height: 0; }
+@media (max-width: 700px) {
+  .modal.cv { width: 100%; height: 100dvh; border-radius: 0; }
+  .cv-bar { padding-top: max(8px, env(safe-area-inset-top)); }
+  .hero-cta .btn { flex: 0 1 auto; }
+}
+@media (max-width: 380px) {
+  .cv-bar { gap: 6px; }
+  .cv-close { padding-inline: 10px; }
+}
+/* Keep wide evidence tables scrollable without widening the page or dialog. */
+.lab-grid > *, .cv-test, .lab-embed, .cv-row > *, .cv-srow > * { min-width: 0; }
+.lab-grid .tbl { max-width: 100%; overflow-x: auto; }
+@media (max-width: 899px) {
+  .lab-grid.two, .lab-embed .lab-grid.two { grid-template-columns: minmax(0, 1fr); }
+}
