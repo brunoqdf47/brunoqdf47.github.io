@@ -1,13 +1,19 @@
 /* "Portrait -> process" background.
-   A stylised particle portrait dissolves into a BPMN-style flow as the page scrolls; tokens then travel the flow.
+   The original particle portrait dissolves into a BPMN-style flow in the desktop hero only.
    Canvas 2D only, no dependencies, decorative (aria-hidden, pointer-events:none). Honors prefers-reduced-motion. */
-(function () {
+(function initPortrait() {
   'use strict';
   var D = window.PF_PORTRAIT;
   if (!D || !document.createElement('canvas').getContext) return;
   var cv = document.createElement('canvas');
   cv.id = 'magic-bg'; cv.setAttribute('aria-hidden', 'true');
-  document.body.insertBefore(cv, document.body.firstChild);
+  cv.style.cssText = 'display:block;width:100%;aspect-ratio:5/3;pointer-events:none';
+  var desktop = window.matchMedia('(min-width:1000px)');
+  var host = document.getElementById('hero-root');
+  if (!host) {
+    if (document.readyState !== 'complete') document.addEventListener('DOMContentLoaded', initPortrait, { once: true });
+    return;
+  }
   var ctx = cv.getContext('2d');
   var mq = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
   var small = false, W = 0, H = 0, dpr = 1;
@@ -67,7 +73,7 @@
   var P = [], N = 0, seed = 7;
   function rnd() { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }
   function build() {
-    small = window.innerWidth < 760;
+    small = true;
     var src = D.p, total = src.length / 3, stride = small ? 2.6 : 1;
     N = Math.floor(total / stride);
     var pts = [];
@@ -81,48 +87,39 @@
   }
 
   function resize() {
-    dpr = Math.min(window.devicePixelRatio || 1, small ? 1.25 : 1.5);
-    W = window.innerWidth; H = window.innerHeight;
+    dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    W = cv.clientWidth; H = cv.clientHeight;
     cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
-    cv.style.width = W + 'px'; cv.style.height = H + 'px';
-    var was = small; small = W < 760; if (was !== small || !P.length) build();
+    if (W && H && !P.length) build();
   }
 
   function ease(t) { return t < 0 ? 0 : t > 1 ? 1 : t * t * (3 - 2 * t); }
-  var mTarget = 0, mNow = 0, last = 0, running = false, off = false, tokT = 0;
-
-  function readScroll() {
-    var y = window.pageYOffset || 0;
-    mTarget = ease((y - H * 0.06) / (H * 0.95));
-    if (mq.matches) mTarget = mTarget > 0.5 ? 1 : 0;
-  }
-
+  var mNow = 0, startedAt = null, pending = 0;
   function frame(ts) {
-    running = false;
-    if (off) return;
-    var dt = Math.min(0.05, (ts - last) / 1000 || 0.016); last = ts;
-    var still = mq.matches;
-    mNow = still ? mTarget : mNow + (mTarget - mNow) * Math.min(1, dt * 6);
-    draw(ts / 1000, still);
-    if (!still || Math.abs(mNow - mTarget) > 0.002) schedule();
+    pending = 0;
+    if (!cv.isConnected || !desktop.matches || document.hidden || !W || !H) return;
+    if (startedAt === null) startedAt = ts;
+    var elapsed = ts - startedAt;
+    mNow = mq.matches ? 0 : ease((elapsed - 1250) / 1950);
+    draw(mq.matches ? 0 : ts / 1000, mq.matches || elapsed >= 4600);
+    if (!mq.matches && elapsed < 4600) schedule();
   }
-  function schedule() { if (!running && !off) { running = true; requestAnimationFrame(frame); } }
+  function schedule() { if (!pending) pending = requestAnimationFrame(frame); }
 
   function draw(t, still) {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, W, H);
-    var m = mNow, y = window.pageYOffset || 0;
+    var m = mNow;
     /* portrait frame */
-    var ps = small ? Math.min(W * 0.98, H * 0.62) : Math.min(H * 0.86, W * 0.46);
-    var pcx = small ? W * 0.5 : W * 0.74, pcy = small ? H * 0.5 : H * 0.52;
+    var ps = Math.min(H * 0.93, W * 0.76);
+    var pcx = W * 0.5, pcy = H * 0.49;
     var pw = ps * D.w / D.h * 1, ph = ps;
     var pxo = pcx - pw / 2, pyo = pcy - ph / 2;
     /* flow frame */
     var fs = Math.min(W * 0.94 / LW, H * 0.8 / LH), fw = LW * fs, fh = LH * fs;
-    var fxo = (W - fw) / 2, fyo = (H - fh) / 2 + Math.sin(y / 520) * H * 0.02 * m;
+    var fxo = (W - fw) / 2, fyo = (H - fh) / 2;
     var amp = (1 - Math.abs(2 * m - 1)) * 0.06 * Math.min(W, H); /* swirl in mid-transition */
     var base = small ? 0.75 : 0.9;
-    var gm = still ? 1 : 1;
     var sz = small ? 1.7 : 2.0;
     for (var i = 0; i < N; i++) {
       var q = P[i];
@@ -165,14 +162,20 @@
     ctx.fillStyle = g; ctx.beginPath(); ctx.arc(ox + x * s, oy + y * s, 14 * s + 4, 0, 6.2832); ctx.fill();
   }
 
-  function onScroll() { readScroll(); schedule(); }
-  window.addEventListener('scroll', onScroll, { passive: true });
-  window.addEventListener('resize', function () { resize(); readScroll(); schedule(); });
-  document.addEventListener('visibilitychange', function () { off = document.hidden; if (!off) schedule(); });
-  if (mq.addEventListener) mq.addEventListener('change', function () { readScroll(); schedule(); });
-  /* pause while a case view is open (it covers the page) */
-  new MutationObserver(function () { off = document.hidden || document.body.classList.contains('modal-open'); if (!off) schedule(); })
-    .observe(document.body, { attributes: true, attributeFilter: ['class'] });
-  resize(); readScroll(); mNow = mTarget; schedule();
-  window.PF_magic = { state: function () { return { m: mNow, n: N, off: off }; } };
+  function mount() {
+    var panel = host.querySelector('.hero-process');
+    if (!panel || !desktop.matches) { if (cv.isConnected) cv.remove(); return; }
+    var placeholder = panel.querySelector('svg');
+    if (placeholder) placeholder.remove();
+    var fresh = !panel.contains(cv);
+    if (fresh) { panel.appendChild(cv); startedAt = null; }
+    resize();
+    schedule();
+  }
+  new MutationObserver(mount).observe(host, { childList: true });
+  window.addEventListener('resize', mount);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && desktop.matches) schedule(); });
+  if (mq.addEventListener) mq.addEventListener('change', function () { startedAt = null; schedule(); });
+  mount();
+  window.PF_magic = { state: function () { return { m: mNow, n: N, off: !cv.isConnected }; } };
 })();
