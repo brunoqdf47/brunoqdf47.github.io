@@ -1,0 +1,13 @@
+@media screen and (min-width:1000px) {
+  #magic-bg { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; opacity: var(--art-fade, 1); }
+  body.modal-open #magic-bg { opacity: 0; }
+  #main, #footer-root { position: relative; z-index: 1; }
+  .hero { background: rgba(10, 27, 51, .78); }
+  #cases { background: rgba(245, 247, 251, .84); }
+  .section.alt, .band { background: rgba(255, 255, 255, .88); }
+  .section.dark { background: #0a1b33; }
+  /* the small hero-only portrait box is replaced by the background animation */
+  .hero-process { display: none !important; }
+  .hero-overview { display: block !important; }
+}
+@media (max-width:999px), print { #magic-bg { display: none; } }
