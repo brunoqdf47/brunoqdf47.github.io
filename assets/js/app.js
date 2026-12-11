@@ -4,12 +4,19 @@
   'use strict';
   var PF = window.PF;
   var state = {
-    lang: 'en', order: 'recent',
+    lang: 'en', order: 'recent', filterOpen: false,
     filters: { domains: [], stages: [] },
     exp: {}, pil: {}, geo: 'br', method: { open: {}, problem: 'rules' },
     sub: {}, tab: 'story', openCase: null
   };
-  var modalEl = null, lastFocus = null, aboutOpen = false, pendingFocus = null;
+  var modalEl = null, lastFocus = null, aboutOpen = false, pagePosition = null, focusKey = null, closingHistory = false;
+  function tr(pt, en) { return state.lang === 'pt' ? pt : en; }
+  function firstSentence(value) {
+    var text = t(value).split(/\n/)[0].trim();
+    var found = /^(.{24,}?[.!?])(?:\s|$)/.exec(text);
+    text = found ? found[1] : text;
+    return text.length > 156 ? text.slice(0, 156).replace(/\s+\S*$/, '') + '…' : text;
+  }
 
   /* ------------------------------------------------------------ helpers */
   function t(o) { if (o == null) return ''; if (typeof o === 'string') return o; return o[state.lang] || o.en || ''; }
@@ -24,7 +31,7 @@
   function refocus(key, root) {
     if (!key) return;
     var found = $$('[data-action]', root || document).filter(function (e) { return keyOf(e) === key; })[0];
-    if (found) found.focus();
+    if (found) found.focus({ preventScroll: true });
   }
 
   /* --------------------------------------------------------------- init */
@@ -48,7 +55,7 @@
   }
 
   /* ------------------------------------------------------------ header */
-  var NAV = ['home', 'journey', 'expertise', 'cases', 'lab', 'method', 'creds', 'contact'];
+  var NAV = ['home', 'cases', 'expertise', 'journey', 'lab', 'method', 'creds', 'contact'];
   function buildHeader() {
     var nav = $('#nav'), panel = $('#menu-panel');
     nav.innerHTML = NAV.map(function (k) { return '<a href="#' + k + '" data-nav="' + k + '"></a>'; }).join('');
@@ -69,10 +76,10 @@
     var m = $('#main');
     m.innerHTML =
       '<section id="home" class="hero on-dark" aria-labelledby="h-title"><div class="container" id="hero-root"></div></section>' +
+      '<section id="cases" class="section" aria-labelledby="t-cases"><div class="container" id="cases-root"></div></section>' +
+      '<section id="expertise" class="section alt" aria-labelledby="t-expertise"><div class="container" id="expertise-root"></div></section>' +
       '<div class="band"><div class="container" id="band-root"></div></div>' +
       '<section id="journey" class="section" aria-labelledby="t-journey"><div class="container" id="journey-root"></div></section>' +
-      '<section id="expertise" class="section alt" aria-labelledby="t-expertise"><div class="container" id="expertise-root"></div></section>' +
-      '<section id="cases" class="section" aria-labelledby="t-cases"><div class="container" id="cases-root"></div></section>' +
       '<section id="lab" class="section alt" aria-labelledby="t-lab"><div class="container" id="lab-root"></div></section>' +
       '<section id="method" class="section dark on-dark" aria-labelledby="t-method"><div class="container" id="method-root"></div></section>' +
       '<section id="creds" class="section" aria-labelledby="t-creds"><div class="container" id="creds-root"></div></section>' +
@@ -109,26 +116,25 @@
     $('#hero-root').innerHTML =
       '<span class="eyebrow">' + h.eyebrow + '</span>' +
       '<h1 id="h-title">Bruno Queiroz</h1>' +
-      '<p class="hero-role">' + esc(h.role) + '</p>' + (h.roleSub ? '<p class="hero-rolesub">' + esc(h.roleSub) + '</p>' : '') +
+      '<p class="hero-role">' + tr('Análise de Negócios de TI Sênior', 'Senior IT Business Analysis') + '</p>' +
+      '<p class="hero-rolesub">' + tr('TI corporativa e industrial · IA e automação · Transformação digital', 'Industrial & Enterprise IT · AI & Automation · Digital Transformation') + '</p>' +
       '<p class="hero-now"><b>' + esc(t(h.nowL)) + '</b> ' + esc(t(h.now)) + '</p>' +
       '<p class="hero-sub">' + esc(t(h.subtitle)) + '</p>' +
-      '<p class="hero-intro">' + esc(t(h.intro)) + '</p>' +
-      '<button class="link-btn" data-action="about">' + esc(t(h.readMore)) + '</button>' +
-      '<div class="hero-cta"><a class="btn btn-primary" href="#journey">' + esc(t(h.ctaJourney)) + '</a><a class="btn btn-ghost" href="#cases">' + esc(t(h.ctaCases)) + '</a><a class="btn btn-ghost" href="#contact">' + esc(t(h.ctaContact)) + '</a></div>' +
+      '<p class="hero-intro">' + esc(tr('Traduzo desafios de negócio em soluções que funcionam: do mapeamento de processos e da priorização à arquitetura, implantação e adoção.', 'I turn business problems into working solutions: from process discovery and prioritization to architecture, rollout and adoption.')) + '</p>' +
+      '<p class="hero-proof">' + tr('Mais de 6 anos liderando equipes de TI · Escopo LATAM e global', '6+ years leading IT teams · LATAM and global scope') + '</p>' +
+      '<div class="hero-cta"><a class="btn btn-primary" href="#cases">' + tr('Ver os cases', 'Explore case studies') + ' →</a><a class="btn btn-ghost" href="#journey">' + esc(t(h.ctaJourney)) + '</a><button class="link-btn" data-action="about">' + esc(t(h.readMore)) + '</button></div>' +
       '<ul class="stats">' + PF.ui.stats.map(function (s) {
         return '<li class="stat"><div class="stat-v">' + s.v + '</div><div class="stat-l">' + esc(t(s.l)) + '</div><details><summary>' + esc(t(PF.ui.statsBasis)) + '</summary><p>' + esc(t(s.n)) + '</p></details></li>';
       }).join('') + '</ul>';
   }
 
   function renderBand() {
-    var d = PF.ui.diff, p = PF.ui.paths;
+    var d = PF.ui.diff;
     $('#band-root').innerHTML =
       '<div class="diff" role="list" aria-label="' + esc(t(d.title)) + '">' + d.items.map(function (i) {
         return '<div class="diff-item" role="listitem"><p class="diff-h">' + esc(t(i.h)) + '</p><p>' + esc(t(i.p)) + '</p></div>';
       }).join('') + '</div>' +
-      (PF.e2eHtml ? PF.e2eHtml(state.lang) : '') +
-      '<div class="paths"><div class="paths-t">' + esc(t(p.title)) + '</div><div class="paths-h">' + esc(t(p.hint)) + '</div><div class="paths-row">' +
-      p.items.map(function (i) { return '<button class="path-btn" data-action="path" data-k="' + i.k + '">' + esc(t(i.l)) + '</button>'; }).join('') + '</div></div>';
+      (PF.e2eHtml ? PF.e2eHtml(state.lang) : '');
   }
 
   /* -------------------------------------------------------------- journey */
@@ -168,7 +174,7 @@
   function renderJourney() {
     var J = PF.journeyUI, items = PF.journey.slice();
     if (state.order === 'recent') items.reverse();
-    var h = head('journey', '02');
+    var h = head('journey', '03');
     var arc = '<ol class="arc" aria-label="' + esc(t(J.arc)) + '">' + PF.stages.map(function (s) { return '<li><b>' + s.id + '</b>' + esc(t(s.t)) + '</li>'; }).join('') + '</ol>';
     var tools = '<div class="tl-tools"><span class="sr-only">' + esc(t(J.order)) + '</span><div class="seg" role="group" aria-label="' + esc(t(J.order)) + '"><button data-action="order" data-v="recent" aria-pressed="' + (state.order === 'recent') + '">' + esc(t(J.recent)) + '</button><button data-action="order" data-v="chrono" aria-pressed="' + (state.order === 'chrono') + '">' + esc(t(J.chrono)) + '</button></div></div>';
     var list = '<ol class="tl">' + items.map(function (e) {
@@ -208,7 +214,7 @@
   }
   function renderExpertise() {
     var U = PF.pillarUI;
-    $('#expertise-root').innerHTML = head('expertise', '03') + '<div class="pillars">' + PF.pillars.map(function (p, i) {
+    $('#expertise-root').innerHTML = head('expertise', '02') + '<div class="pillars">' + PF.pillars.map(function (p, i) {
       var open = !!state.pil[p.id];
       return '<div class="card pillar"><button class="pillar-head" data-action="toggle-pillar" data-id="' + p.id + '" aria-expanded="' + open + '" aria-controls="pb-' + p.id + '"><span class="pillar-n">' + (i + 1) + '</span><span><span class="pillar-t">' + esc(t(p.n)) + '</span><span class="pillar-a" style="display:block">' + esc(t(p.approach)) + '</span></span><span class="pillar-tg" aria-hidden="true">▾</span></button>' +
         '<div class="pillar-body" id="pb-' + p.id + '"' + (open ? '' : ' hidden') + '>' +
@@ -226,6 +232,9 @@
       var okD = !f.domains.length || f.domains.some(function (d) { return c.domains.indexOf(d) > -1; });
       var okS = !f.stages.length || f.stages.some(function (s) { return c.stages.indexOf(s) > -1; });
       return okD && okS;
+    }).sort(function (a, b) {
+      var order = ['03', '07', '09', '10', '01', '02', '04', '05', '06', '08'];
+      return order.indexOf(a.id) - order.indexOf(b.id);
     });
   }
   function renderCases() {
@@ -233,18 +242,22 @@
     var dchips = Object.keys(U.domains).map(function (k) { return '<button class="fchip" data-action="filter-domain" data-k="' + k + '" aria-pressed="' + (f.domains.indexOf(k) > -1) + '">' + esc(t(U.domains[k])) + '</button>'; }).join('');
     var schips = Object.keys(U.stages).map(function (k) { return '<button class="fchip" data-action="filter-stage" data-k="' + k + '" aria-pressed="' + (f.stages.indexOf(k) > -1) + '" title="' + esc(t(U.stageHelp[k])) + '">' + esc(t(U.stages[k])) + '</button>'; }).join('');
     var any = f.domains.length || f.stages.length;
-    var filters = '<div class="filters"><div><div class="fgroup-t" id="fd">' + esc(t(U.filtersT)) + '</div><div class="fchips" role="group" aria-labelledby="fd">' + dchips + '</div></div>' +
-      '<div><div class="fgroup-t" id="fs">' + esc(t(U.stageFiltersT)) + '</div><div class="fchips" role="group" aria-labelledby="fs">' + schips + '</div></div>' +
-      '<div class="fbar"><span class="fcount" role="status" aria-live="polite">' + esc(t(U.showing)) + ' ' + vis.length + ' ' + esc(t(U.of)) + ' ' + PF.cases.length + '</span>' +
-      '<button class="btn btn-ghost btn-sm" data-action="clear-filters"' + (any ? '' : ' disabled') + '>' + esc(t(U.clear)) + '</button></div></div>';
+    var filters = '<div class="case-tools"><div class="case-tools-top">' +
+      '<span class="fcount" role="status" aria-live="polite">' + (any ? tr('Filtro ativo · ', 'Filters active · ') : tr('Todos os cases · ', 'All cases · ')) + vis.length + ' / ' + PF.cases.length + '</span>' +
+      '<button type="button" class="btn btn-ghost btn-sm" data-action="clear-filters" aria-pressed="' + !any + '">' + tr('Mostrar todos', 'Show all') + '</button>' +
+      '<button type="button" class="btn btn-ghost btn-sm" data-action="toggle-filters" aria-expanded="' + state.filterOpen + '" aria-controls="case-filters">' + tr('Filtrar cases', 'Filter cases') + '</button></div>' +
+      '<div class="filters" id="case-filters"' + (state.filterOpen ? '' : ' hidden') + '><div><div class="fgroup-t" id="fd">' + esc(t(U.filtersT)) + '</div><div class="fchips" role="group" aria-labelledby="fd">' + dchips + '</div></div>' +
+      '<div><div class="fgroup-t" id="fs">' + esc(t(U.stageFiltersT)) + '</div><div class="fchips" role="group" aria-labelledby="fs">' + schips + '</div></div></div></div>';
     var grid = vis.length ? '<div class="case-grid">' + vis.map(function (c) {
       return '<article class="card case-card' + (c.spotlight ? ' spot' : '') + '"><div class="case-top"><span class="case-id">CASE ' + c.id + '</span>' + badge(c.stages[0]) + '</div>' +
         '<h3>' + esc(t(c.title)) + '</h3>' + (c.conf ? PF.confHtml(state.lang, true) : '') + '<p class="problem">' + esc(t(c.short)) + '</p>' +
-        '<div class="case-metric"><small>' + esc(t(U.outcome)) + '</small>' + esc(t(c.metric)) + '</div>' +
+        '<dl class="case-snapshot"><div><dt>' + tr('Solução', 'Solution') + '</dt><dd>' + esc(firstSentence(c.solution)) + '</dd></div>' +
+        '<div><dt>' + tr('Minha contribuição', 'My contribution') + '</dt><dd>' + esc(firstSentence(c.contrib)) + '</dd></div></dl>' +
+        '<div class="case-metric"><small>' + esc(t(U.outcome)) + ' · ' + esc(t(U.stages[c.stages[0]])) + '</small>' + esc(t(c.metric)) + '</div>' +
         '<ul class="chips">' + c.skills.slice(0, 4).map(function (s) { return '<li class="chip">' + esc(t(s)) + '</li>'; }).join('') + '</ul>' +
         '<div class="case-foot"><span class="dom-tags">' + c.domains.map(function (d) { return esc(t(U.domains[d])); }).join(' · ') + '</span><button class="btn btn-dark btn-sm" data-action="open-case" data-id="' + c.id + '" aria-label="' + esc(t(U.open) + ' ' + c.id + ': ' + t(c.title)) + '">' + esc(t(U.open)) + ' →</button>' + (c.labs.length ? '<button class="lnk-test" data-action="open-case" data-jump="1" data-id="' + c.id + '" aria-label="' + esc((state.lang === 'pt' ? 'Testar a simulação do case ' : 'Try the simulation for case ') + c.id) + '">' + esc(state.lang === 'pt' ? 'Testar a simulação' : 'Try the simulation') + ' →</button>' : '') + '</div></article>';
     }).join('') + '</div>' : '<div class="empty">' + esc(t(U.empty)) + '</div>';
-    $('#cases-root').innerHTML = head('cases', '04') + filters + grid;
+    $('#cases-root').innerHTML = head('cases', '01') + filters + grid;
   }
 
   /* ------------------------------------------------------------- lab section */
@@ -296,20 +309,32 @@
     return $$('a[href],button:not([disabled]),input,select,textarea,[tabindex]:not([tabindex="-1"])', modalEl.firstElementChild).filter(function (e) { return e.offsetParent !== null; });
   }
   function showModal() {
-    modalEl.classList.add('open');
+    pagePosition = { x: window.scrollX, y: window.scrollY };
+    focusKey = keyOf(lastFocus);
+    document.body.style.setProperty('--modal-scroll-top', '-' + pagePosition.y + 'px');
     document.body.classList.add('modal-open');
-    var dlg = modalEl.firstElementChild;
-    dlg.setAttribute('aria-hidden', 'false');
+    ['.site-header', '#menu-panel', '#main', '.site-footer', '.skip-link'].forEach(function (sel) { $(sel).inert = true; });
+    modalEl.classList.add('open');
+    modalEl.firstElementChild.setAttribute('aria-hidden', 'false');
     $('#m-title').focus({ preventScroll: true });
   }
+  function restorePosition(pos) {
+    if (pos) window.scrollTo({ left: pos.x, top: pos.y, behavior: 'instant' });
+  }
   function hideModal() {
+    var pos = pagePosition;
     modalEl.classList.remove('open');
     document.body.classList.remove('modal-open');
+    document.body.style.removeProperty('--modal-scroll-top');
+    ['.site-header', '#menu-panel', '#main', '.site-footer', '.skip-link'].forEach(function (sel) { $(sel).inert = false; });
     if (window.Lab) window.Lab.release();
+    clearInterval(flowTimer);
     modalEl.innerHTML = '';
     state.openCase = null; state.labOpen = null; aboutOpen = false;
-    if (lastFocus && document.contains(lastFocus)) lastFocus.focus({ preventScroll: true });
-    lastFocus = null;
+    if (lastFocus && document.contains(lastFocus) && lastFocus !== document.body) lastFocus.focus({ preventScroll: true });
+    else if (focusKey) refocus(focusKey);
+    restorePosition(pos);
+    lastFocus = null; focusKey = null; pagePosition = null;
   }
 
   function renderModal() {
@@ -405,7 +430,7 @@
       '<div class="cv-end"><button type="button" class="cv-copy" data-action="copy-link" data-id="' + c.id + '">' + (state.lang === 'pt' ? 'Copiar link do case' : 'Copy case link') + '</button><span class="cv-copied" role="status" aria-live="polite"></span><button class="cv-close big" data-action="modal-close">' + tt(X.closeBig) + '</button><div class="cv-pn">' + (prev ? '<button class="btn btn-ghost btn-sm" data-action="nav-case" data-id="' + prev.id + '">← ' + esc(t(U.prev)) + '</button>' : '') + (next ? '<button class="btn btn-ghost btn-sm" data-action="nav-case" data-id="' + next.id + '">' + esc(t(U.next)) + ' →</button>' : '') + '</div></div></div>';
     modalEl.innerHTML = '<div class="modal cv" role="dialog" aria-modal="true" aria-labelledby="m-title">' +
       '<div class="cv-bar"><button class="cv-close" data-action="modal-close" aria-label="' + esc(t(PF.ui.closeWindow)) + '">' + tt(X.close) + '</button>' +
-      '<span class="cv-crumb">CASE ' + c.id + ' / ' + ('0' + PF.cases.length).slice(-2) + ' · ' + esc(dom) + '</span>' +
+      '<span class="cv-crumb">CASE ' + c.id + ' · ' + esc(t(c.title)) + '</span>' +
       '<div class="modal-tools"><div class="lang-switch" role="group" aria-label="' + esc(t(PF.ui.langLabel)) + '"><button type="button" data-lang="en" aria-pressed="' + (state.lang === 'en') + '" lang="en">EN</button><button type="button" data-lang="pt" aria-pressed="' + (state.lang === 'pt') + '" lang="pt">PT</button></div>' +
       (c.labs.length ? '<button type="button" class="cv-jump" data-action="jump-test">' + tt(X.jump) + ' ↓</button>' : '') + '</div></div>' +
       '<div class="modal-body" id="panel-story" tabindex="0">' + body + '</div></div>';
@@ -431,9 +456,9 @@
     state.openCase = id; aboutOpen = false; state.deepOpen = false; state.labOpen = (caseById(id).labs || [])[0] || null;
     state.tab = 'story';
     renderModal();
-    if (!wasOpen) showModal(); else { $('#m-title').focus(); }
+    if (!wasOpen) showModal(); else { $('#m-title').focus({ preventScroll: true }); }
     if (!fromPop) {
-      if (wasOpen) history.replaceState({ m: id }, '', '#case-' + id);
+      if (wasOpen) history.replaceState(history.state && history.state.m ? { m: id } : null, '', '#case-' + id);
       else history.pushState({ m: id }, '', '#case-' + id);
     }
     $('.modal-body', modalEl).scrollTop = 0;
@@ -452,24 +477,33 @@
   var directEntry = false;
   function closeModal(fromPop) {
     if (!modalEl.classList.contains('open')) return;
-    var hadHistory = history.state && history.state.m, f = lastFocus, wasCase = !!state.openCase;
-    hideModal();
+    if (closingHistory && !fromPop) return;
+    var hadHistory = history.state && history.state.m, wasCase = !!state.openCase;
     if (directEntry && wasCase) {
-      /* opened straight from an external URL: land on the case library, not the top of the page */
       directEntry = false;
-      if (!fromPop) history.replaceState(null, '', '#cases');
-      scrollToId('cases', 'instant');
+      hideModal();
+      if (!fromPop) {
+        history.replaceState(null, '', '#cases');
+        scrollToId('cases', 'instant');
+        $('#t-cases').setAttribute('tabindex', '-1');
+        $('#t-cases').focus({ preventScroll: true });
+      }
       return;
     }
-    if (!fromPop) {
-      if (hadHistory) { pendingFocus = f; history.back(); }
-      else if (/^#case-/.test(location.hash)) history.replaceState(null, '', '#cases');
+    if (!fromPop && wasCase && hadHistory) {
+      // Keep the backdrop in place until browser Back has actually changed the URL.
+      closingHistory = true;
+      history.back();
+      return;
     }
+    hideModal();
   }
   function route(initial) {
     var m = /^#case-(\d\d)$/.exec(location.hash);
-    if (m && caseById(m[1])) { if (initial || (!modalEl.classList.contains('open') && !(history.state && history.state.m))) directEntry = true; openCase(m[1], null, true); }
-    else if (modalEl.classList.contains('open') && !aboutOpen) { pendingFocus = lastFocus; closeModal(true); }
+    if (m && caseById(m[1])) {
+      if (initial || (!modalEl.classList.contains('open') && !(history.state && history.state.m))) directEntry = true;
+      openCase(m[1], null, true);
+    } else if (modalEl.classList.contains('open') && !aboutOpen) closeModal(true);
     else if (initial && location.hash && $(location.hash)) { /* native anchor handles it */ }
   }
 
@@ -483,7 +517,13 @@
       var a = e.target.closest('[data-action]');
       if (a) { handleAction(a, e); return; }
       var lang = e.target.closest('.lang-switch button');
-      if (lang) { setLang(lang.dataset.lang); return; }
+      if (lang) {
+        var selected = lang.dataset.lang, inDialog = modalEl.contains(lang);
+        setLang(selected);
+        var replacement = $('.lang-switch button[data-lang="' + selected + '"]', inDialog ? modalEl : $('.site-header'));
+        if (replacement) replacement.focus({ preventScroll: true });
+        return;
+      }
       if (e.target === modalEl) { closeModal(); return; }
       var nav = e.target.closest('a[href^="#"]');
       if (nav) { $('#menu-panel').classList.remove('open'); $('#menu-btn').setAttribute('aria-expanded', 'false'); }
@@ -512,12 +552,10 @@
       var pt = e.target.closest && e.target.closest('.pt');
       if (pt && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); handleAction(pt, e); }
     });
+    history.scrollRestoration = 'manual';
     window.addEventListener('popstate', function () {
+      closingHistory = false;
       route(false);
-      if (pendingFocus) {
-        var f = pendingFocus; pendingFocus = null;
-        setTimeout(function () { if (document.contains(f)) f.focus({ preventScroll: true }); }, 0);
-      }
     });
   }
 
@@ -541,12 +579,17 @@
       case 'toggle-pillar': state.pil[id] = !state.pil[id]; renderExpertise(); refocus(key, $('#expertise-root')); break;
       case 'order': state.order = v; renderJourney(); refocus(key, $('#journey-root')); break;
       case 'geo': state.geo = id; renderJourney(); refocus(key, $('#journey-root')); break;
-      case 'filter-domain': toggleIn(state.filters.domains, k); renderCases(); refocus(key, $('#cases-root')); break;
-      case 'filter-stage': toggleIn(state.filters.stages, k); renderCases(); refocus(key, $('#cases-root')); break;
-      case 'clear-filters': state.filters.domains = []; state.filters.stages = []; renderCases(); break;
-      case 'path':
-        state.filters.domains = [k]; state.filters.stages = []; renderCases();
-        history.replaceState(null, '', '#cases'); scrollToId('cases'); break;
+      case 'toggle-filters':
+      case 'filter-domain':
+      case 'filter-stage':
+      case 'clear-filters':
+        var currentPos = { x: scrollX, y: scrollY };
+        if (act === 'toggle-filters') state.filterOpen = !state.filterOpen;
+        if (act === 'filter-domain') toggleIn(state.filters.domains, k);
+        if (act === 'filter-stage') toggleIn(state.filters.stages, k);
+        if (act === 'clear-filters') { state.filters.domains = []; state.filters.stages = []; }
+        renderCases(); refocus(key, $('#cases-root')); restorePosition(currentPos);
+        break;
       case 'method-step': state.method.open[n] = !state.method.open[n]; renderMethod(); refocus(key, $('#method-root')); break;
       case 'method-problem': state.method.problem = id; renderMethod(); refocus(key, $('#method-root')); break;
       case 'goto-journey':
